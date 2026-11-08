@@ -140,13 +140,6 @@ class Panel(StatusPresenterMixin, DashboardPageMixin, ScreensPageMixin, Controll
         theme_file=CONFIG.parent/'kdeglobals'
         if theme_file.is_file(): self.theme_watcher.addPath(str(theme_file))
         self.theme_watcher.fileChanged.connect(self.apply_theme)
-        self.menu_watcher=QFileSystemWatcher(self)
-        for folder in (Path.home()/'.local/share/applications',Path('/usr/local/share/applications'),Path('/usr/share/applications')):
-            if folder.is_dir(): self.menu_watcher.addPath(str(folder))
-        self.menu_debounce=QTimer(self); self.menu_debounce.setSingleShot(True); self.menu_debounce.setInterval(1000)
-        self.menu_debounce.timeout.connect(self.sync_desktop_actions)
-        self.menu_watcher.directoryChanged.connect(lambda _:self.menu_debounce.start())
-        QTimer.singleShot(1000,self.sync_desktop_actions)
         self.make_shell()
         self.make_control(); self.make_tasks(); self.make_screen(); self.make_fan(); self.make_lighting(); self.make_touchpad(); self.make_settings()
         self.tabs.setTabEnabled(self.touchpad_index,self.desktop.supports('window_focus'))
@@ -172,12 +165,6 @@ class Panel(StatusPresenterMixin, DashboardPageMixin, ScreensPageMixin, Controll
             screen.orientationChanged.connect(lambda orientation:self.configure_pointer())
         self.refresh()
         QTimer.singleShot(0,lambda:self.set_cpu_affinity(self.prefs['panel_cpu_affinity'],False))
-
-    def sync_desktop_actions(self):
-        if not self.desktop.supports('placement'): return
-        helper = Path(__file__).resolve().parents[2]/'desktop_launch.py'
-        if not helper.exists(): helper = Path('/usr/lib/aynthor/desktop_launch.py')
-        self.start(sys.executable,str(helper),'--sync')
 
     def make_shell(self):
         root = QVBoxLayout(self); root.setContentsMargins(12,12,12,12); root.setSpacing(8)

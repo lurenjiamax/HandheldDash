@@ -1,7 +1,7 @@
 # Maintainer: lurenjiamax <1932231507@outlook.com>
 pkgname=handhelddash
 pkgver=1.4.2
-pkgrel=2
+pkgrel=3
 pkgdesc='Touch-friendly handheld dashboard and privileged hardware daemon for AYN Thor'
 arch=('any')
 url='https://github.com/lurenjiamax/HandheldDash'
@@ -21,7 +21,6 @@ package() {
   install -Dm755 src/daemon.py "$pkgdir/usr/bin/aynthor-hardwared"
   ln -s aynthor-control "$pkgdir/usr/bin/handhelddash"
   ln -s aynthor-hardwared "$pkgdir/usr/bin/handhelddash-daemon"
-  install -Dm755 src/desktop_launch.py "$pkgdir/usr/lib/aynthor/desktop_launch.py"
   install -Dm644 src/localization.py "$pkgdir/usr/lib/aynthor/localization.py"
   while IFS= read -r -d '' file; do
     install -Dm644 "$file" "$pkgdir/usr/lib/aynthor/${file#src/}"
