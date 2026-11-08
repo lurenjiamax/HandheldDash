@@ -1,4 +1,10 @@
 {
+  "Used": {"en":"Used","zh_CN":"已用","zh_TW":"已用"},
+  "Priority": {"en":"Priority","zh_CN":"优先级","zh_TW":"優先順序"},
+  "Android swap.img": {"en":"Android swap.img","zh_CN":"安卓 swap.img","zh_TW":"Android swap.img"},
+  "Android swap off": {"en":"Android swap off","zh_CN":"安卓 swap：关闭","zh_TW":"Android swap：關閉"},
+  "Android swap on": {"en":"Android swap on","zh_CN":"安卓 swap：开启","zh_TW":"Android swap：開啟"},
+  "Mount Android userdata with an existing swap.img first": {"en":"Mount Android userdata with an existing swap.img first","zh_CN":"请先挂载包含 swap.img 的安卓 userdata","zh_TW":"請先掛載含有 swap.img 的 Android userdata"},
   "Maximize": {"en":"Maximize","zh_CN":"最大化","zh_TW":"最大化"},
   "Minimize": {"en":"Minimize","zh_CN":"最小化","zh_TW":"最小化"},
   "Windowed": {"en":"Windowed","zh_CN":"窗口化","zh_TW":"視窗化"},

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
-from handhelddash.ui.common import json, tr
+from handhelddash.ui.common import QTimer, json, tr
 
 class AndroidPageMixin:
     def refresh_android(self):
@@ -12,9 +12,19 @@ class AndroidPageMixin:
         self.call('AndroidPartitions',[],update,finished=lambda *_:setattr(self,'android_busy',False))
 
     def describe_android(self,index):
-        if not self.android_parts: self.android_label.setText('No Android partitions found'); return
+        if not self.android_parts:
+            self.android_label.setText('No Android partitions found'); self.android_swap.setEnabled(False); return
         if not 0 <= index < len(self.android_parts): return
         p=self.android_parts[index]
+        self.android_swap.setVisible(p['label'] == 'userdata')
+        swap=p.get('swap',{})
+        self.android_swap.show_value(bool(swap.get('active')))
+        self.android_swap.setEnabled(not p.get('busy') and bool(swap.get('active') or p.get('mounted') and swap.get('available')))
+        if swap.get('available') or swap.get('active'):
+            self.android_swap.setToolTip(f"swap.img · {swap.get('size',0)/2**30:.1f} GiB · "+tr('Used')+f" {swap.get('used',0)/2**30:.1f} GiB"+
+                                        (' · '+tr('Priority')+f" {swap['priority']}" if swap.get('active') else ''))
+        else: self.android_swap.setToolTip(tr('Mount Android userdata with an existing swap.img first'))
+        self.android_timer.setInterval(1000 if p.get('busy') else 10000)
         self.android_mount.setText(tr('Mount read/write' if p['label'] == 'userdata' else 'Mount read-only'))
         self.android_mount.setEnabled(p['mountable'] and not p.get('busy') and not p.get('mounted'))
         if p['label'] == 'userdata':
@@ -30,6 +40,11 @@ class AndroidPageMixin:
             if label == 'userdata': operation='mount-userdata' if operation == 'mount-android' else 'unmount-userdata'
             self.set(operation,[label])
         else: self.refresh_android()
+
+    def set_android_swap(self,enabled):
+        self.android_swap.setEnabled(False)
+        self.set('userdata-swap',['on' if enabled else 'off'],
+                 finished=lambda *_:QTimer.singleShot(300,self.refresh_android))
 
     def open_android(self):
         if self.android_combo.currentData() == 'userdata':

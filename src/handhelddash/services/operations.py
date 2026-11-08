@@ -181,6 +181,10 @@ class OperationService(dbus.service.Object):
                         raise ValueError('Android userdata is not mounted')
                     self.userdata_view(uid)
                 finally: self.android_lock.release()
+            elif operation == 'userdata-swap' and values in (['on'],['off']):
+                part = next((p for p in self.android() if p['label'] == 'userdata'),None)
+                if not part: raise ValueError('Android userdata partition not found')
+                self.userdata_action('swap-on' if values == ['on'] else 'swap-off',part,uid)
             elif operation in ('mount-userdata','unmount-userdata') and values == ['userdata']:
                 part = next((p for p in self.android() if p['label'] == 'userdata'),None)
                 if not part: raise ValueError('Android userdata partition not found')

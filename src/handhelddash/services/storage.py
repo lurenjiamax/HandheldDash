@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 from gi.repository import GLib
 import pwd
+import stat
 from handhelddash.services.runtime import LpUnpack, NAME, Path, STATE, dbus, json, logging, os, re, run, subprocess, threading, time
 
 USERDATA_SOURCE = Path('/mnt/android-data/media/0')
 USERDATA_VIEW = Path('/mnt/aynthor-android/userdata')
+ANDROID_SWAP = USERDATA_SOURCE.parent.parent/'swap.img'
 
 
 def idmap_ranges(local_id, android_id):
@@ -59,6 +61,34 @@ def mount_userdata_view(uid, source=USERDATA_SOURCE, target=USERDATA_VIEW):
 
 
 class StorageService(dbus.service.Object):
+    def userdata_swap_status(self):
+        result = {'available':False, 'active':False, 'size':0, 'used':0, 'priority':None, 'highest_priority':-1}
+        try:
+            info = ANDROID_SWAP.lstat()
+            result.update(available=stat.S_ISREG(info.st_mode), size=info.st_size)
+        except FileNotFoundError:
+            pass
+        for line in Path('/proc/swaps').read_text().splitlines()[1:]:
+            fields = line.split()
+            if len(fields) < 5: continue
+            priority = int(fields[4])
+            result['highest_priority'] = max(result['highest_priority'], priority)
+            if fields[0] == str(ANDROID_SWAP):
+                result.update(active=True, size=int(fields[2])*1024, used=int(fields[3])*1024, priority=priority)
+        return result
+
+    def userdata_swap(self, enabled, mounted):
+        info = self.userdata_swap_status()
+        if enabled:
+            if info['active']: return
+            if not mounted or not info['available']:
+                raise ValueError('Mount Android userdata with an existing swap.img first')
+            priority = max(0, info['highest_priority'] + 1)
+            if priority > 32767: raise ValueError('Another swap area already has the maximum swap priority')
+            run('swapon', '--priority', str(priority), '--', str(ANDROID_SWAP))
+        elif info['active']:
+            run('swapoff', '--', str(ANDROID_SWAP), timeout=180)
+
     def logical_partitions(self, super_device):
         reader = LpUnpack(SUPER_IMAGE=super_device)
         try:
@@ -112,7 +142,8 @@ class StorageService(dbus.service.Object):
         return {'backend_ready':ready, 'service_state':state, 'mounted':mount.returncode == 0,
                  'mountpoint':'/mnt/android-data', 'busy':self.android_lock.locked(),
                 'error':self.android_error or shared_error, 'mountable':ready,
-                'shared_mounted':shared is not None, 'shared_mountpoint':str(USERDATA_VIEW)}
+                'shared_mounted':shared is not None, 'shared_mountpoint':str(USERDATA_VIEW),
+                'swap':self.userdata_swap_status()}
 
     def userdata_action(self, operation, part, uid):
         if not self.android_lock.acquire(blocking=False):
@@ -122,7 +153,9 @@ class StorageService(dbus.service.Object):
             try:
                 device = part['device']
                 status = self.userdata_status(device)
-                if operation == 'mount-userdata':
+                if operation in ('swap-on','swap-off'):
+                    self.userdata_swap(operation == 'swap-on', status['mounted'])
+                elif operation == 'mount-userdata':
                     if status['mounted']:
                         self.userdata_view(uid)
                         return
@@ -144,6 +177,8 @@ class StorageService(dbus.service.Object):
                         raise ValueError('Userdata mount is not ready: '+details)
                     self.userdata_view(uid)
                 else:
+                    if status['swap']['active']:
+                        raise ValueError('Turn off Android swap before unmounting userdata')
                     if userdata_mount(uid=uid) is not None:
                         run('umount', str(USERDATA_VIEW))
                     if status['service_state'] != 'inactive':

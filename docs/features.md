@@ -31,3 +31,10 @@ ownership checks. Native permissions, ACLs, chmod/chown and xattr behavior apply
 the old FUSE permission rewriting is removed. This requires util-linux 2.39+ and
 an idmapping-capable kernel/filesystem. Unsupported mounts report an error with
 no alternate mounting backend.
+
+Android settings also offer an on/off switch for an existing `swap.img` in the
+mounted userdata root. Enabling it uses a priority above the current swap areas,
+including zram; existing swapped pages stay where they are. Disabling it runs
+swapoff, which can fail if memory is insufficient. Dash refuses to unmount
+userdata while this swap is active. The switch reuses the Android-created file;
+there is no formatting, file creation or automatic boot activation.

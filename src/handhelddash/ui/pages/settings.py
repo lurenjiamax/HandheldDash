@@ -73,6 +73,8 @@ class SettingsPageMixin:
         self.android_label = QLabel('Query Android partitions'); self.android_label.setWordWrap(True); form.addRow(self.android_label)
         row = QHBoxLayout(); row.addWidget(self.button('Query',self.refresh_android)); self.android_mount=self.button('Mount read-only',lambda:self.android_action('mount-android')); row.addWidget(self.android_mount); row.addWidget(self.button('Unmount',lambda:self.android_action('unmount-android'))); form.addRow(row)
         form.addRow(self.button('Open Android folder',self.open_android))
+        self.android_swap=StateButton('Android swap.img',[(False,'Android swap off','sliders-horizontal'),(True,'Android swap on','zap')],self.set_android_swap)
+        self.android_swap.setEnabled(False); form.addRow(self.android_swap)
         self.android_timer=QTimer(self); self.android_timer.setInterval(10000)
         self.android_timer.timeout.connect(lambda:self.refresh_android() if self.isVisible() and self.tabs.currentIndex()==self.settings_index and self.settings_stack.currentIndex()==self.android_settings_index else None)
         self.android_timer.start()

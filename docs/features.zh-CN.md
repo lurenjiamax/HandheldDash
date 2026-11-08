@@ -28,3 +28,8 @@ Android 共享存储直接使用内核 idmapped bind mount，将调用用户的 
 文件系统进程。挂载、打开和卸载共用同一套归属识别。文件权限、ACL、chmod/chown 和
 xattr 遵循底层文件系统语义，移除旧 FUSE 权限改写。需要 util-linux 2.39 以上以及支持
 idmapping 的内核和文件系统；不支持时直接报错，不使用其他挂载后端。
+
+Android 设置提供一个开关，启停已挂载 userdata 根目录中现有的 `swap.img`。
+开启时优先级高于当前 swap，包括 zram；已有换出页面保持原位置。关闭执行 swapoff，
+内存不足时可能失败。该 swap 使用期间 Dash 拒绝卸载 userdata。直接复用 Android
+创建的文件，保留原格式，仅按需启停。
