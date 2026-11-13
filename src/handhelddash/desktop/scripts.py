@@ -2,6 +2,7 @@
 import json
 import logging
 import uuid
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from PyQt6.QtCore import QObject, QTimer, QStandardPaths
 from PyQt6.QtDBus import QDBusMessage, QDBusPendingCallWatcher, QDBusPendingReply
@@ -23,6 +24,7 @@ class KWinScripts(QObject):
         self.ready = False; self.loading = False; self.active = None; self.serial = 0
         self.instance = uuid.uuid4().hex
         self.resident_name = None; self.candidate_name = None; self.cleaned = False
+        self.reservations = []; self.occupied_paths = set()
         self.state_file = Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.RuntimeLocation))/'handhelddash-kwin-scripts.json'
         try:
             self.stale_names = [name for name in json.loads(self.state_file.read_text())
@@ -79,10 +81,26 @@ class KWinScripts(QObject):
                 self.manager_call('unloadScript', [name],lambda _:wait_gone())
             else:
                 self.cleaned = True; self.stale_names = []; self.remember_names()
-                self.manager_call('loadScript', [str(script_path('kwin.js')), candidate], loaded)
+                load_available()
+        def load_available():
+            self.call('org.kde.KWin','/Scripting','org.freedesktop.DBus.Introspectable','Introspect',[],inspected)
+        def inspected(args):
+            try:
+                self.occupied_paths = {node.attrib['name'] for node in ET.fromstring(str(args[0])).findall('node')}
+            except (ET.ParseError, IndexError, KeyError) as error:
+                self.failed('Cannot inspect KWin script paths: '+str(error)); return
+            self.manager_call('loadScript',[str(script_path('kwin.js')),self.candidate_name],loaded)
         def loaded(args):
             if not args or int(args[0]) < 0:
                 self.failed('Cannot load KWin runtime'); return
+            if 'Script'+str(int(args[0])) in self.occupied_paths:
+                # KWin can retain sparse IDs. Reserve the colliding slot without
+                # running it; loading again advances to an unused exported path.
+                self.reservations.append(self.candidate_name)
+                if len(self.reservations) >= 32:
+                    self.failed('Too many occupied KWin script paths'); return
+                self.candidate_name = candidate+'-slot-'+str(len(self.reservations))
+                self.remember_names(); load_available(); return
             self.call('org.kde.KWin', '/Scripting/Script'+str(int(args[0])),
                       'org.kde.kwin.Script', 'run', [], lambda _:None)
         unload()
@@ -91,7 +109,7 @@ class KWinScripts(QObject):
         if self.state_file is None: return
         try:
             stage = self.state_file.with_suffix('.new')
-            stage.write_text(json.dumps([name for name in (self.resident_name,self.candidate_name) if name]))
+            stage.write_text(json.dumps([*self.reservations,*[name for name in (self.resident_name,self.candidate_name) if name]]))
             stage.replace(self.state_file)
         except OSError as error:
             logging.warning('Cannot save KWin cleanup state: %s',error); self.state_file = None
@@ -110,7 +128,8 @@ class KWinScripts(QObject):
     def owner_changed(self, name, old, new):
         if name != 'org.kde.KWin': return
         self.timeout.stop(); self.ready = False; self.loading = False; self.active = None
-        self.resident_name = None; self.candidate_name = None; self.remember_names()
+        self.resident_name = None; self.candidate_name = None; self.reservations = []
+        self.cleaned = False; self.stale_names = []; self.remember_names()
         if new and self.parameters:
             for key, value in self.parameters.items(): self.queue[key] = value
             self.flush()
