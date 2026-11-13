@@ -16,10 +16,12 @@ function focus(output) {
 }
 function activatePanel(w) {
     if (!panelRequested || !isPanel(w)) return;
+    w.minimized = false; w.keepBelow = false; w.keepAbove = true;
+    if (typeof workspace.raiseWindow === 'function') workspace.raiseWindow(w);
     if (preferences.gamepadFocus === 'top' && String(w.caption) === 'HandheldDash') return;
     const active = workspace.activeWindow;
     if (active && !isPanel(active) && !previousWindow) previousWindow = active;
-    w.minimized = false; w.keepAbove = true; workspace.activeWindow = w;
+    workspace.activeWindow = w;
 }
 function place(w, existing) {
     if (isGuard(w)) {
@@ -52,7 +54,7 @@ function dispatch(p) {
     const find = () => windows().find(w => String(w.internalId) === p.identity);
     switch (p.operation) {
     case 'placement': preferences = p; windows().forEach(w => place(w, true)); break;
-    case 'panel-show': panelRequested = true; windows().filter(isPanel).forEach(activatePanel); break;
+    case 'panel-show': panelRequested = true; windows().filter(isPanel).forEach(w => place(w, true)); break;
     case 'panel-hide':
         panelRequested = false;
         if (previousWindow && windows().includes(previousWindow) && !previousWindow.minimized &&
@@ -109,6 +111,6 @@ callDBus('org.aynthor.Control', '/Control', 'org.aynthor.Control', 'DesktopNextC
         workspace.cursorPosChanged.connect(reportCursor);
         dispatch(p);
     } catch (failure) { error = String(failure); }
-    send('DesktopCommandDone', JSON.stringify({serial:p.serial, error:error,
+    send('DesktopCommandDone', JSON.stringify({serial:p.serial, token:p.token, error:error,
         previousWindow:previousWindow && windows().includes(previousWindow) ? String(previousWindow.internalId) : ''}));
 });

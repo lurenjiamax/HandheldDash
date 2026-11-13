@@ -17,7 +17,7 @@ class DesktopTouchGuard(QWidget):
         if not output:
             self.hide(); return
         screen=next((s for s in QApplication.screens() if s.name()==output),None)
-        if screen is None:
+        if screen is None or screen.geometry().isEmpty():
             self.hide(); return
         self.winId(); self.windowHandle().setScreen(screen)
         self.setGeometry(screen.geometry()); self.showFullScreen()

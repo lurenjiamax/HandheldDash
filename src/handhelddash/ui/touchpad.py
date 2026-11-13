@@ -12,11 +12,13 @@ class Touchpad(QWidget):
         if enabled and self.isVisible():
             screen = next((s for s in QApplication.screens() if s.name() == DEVICE.screen_name('bottom',QApplication.screens())),None)
             if screen:
-                geometry = screen.geometry(); origin = self.mapToGlobal(self.rect().topLeft())-geometry.topLeft()
-                region = [round(origin.x()*10000/geometry.width()),round(origin.y()*10000/geometry.height()),
-                          round((origin.x()+self.width())*10000/geometry.width()),round((origin.y()+self.height())*10000/geometry.height())]
-                region = [max(0,min(10000,v)) for v in region]
-                if region[0] >= region[2] or region[1] >= region[3]: region = []
+                geometry = screen.geometry()
+                if not geometry.isEmpty():
+                    origin = self.mapToGlobal(self.rect().topLeft())-geometry.topLeft()
+                    region = [round(origin.x()*10000/geometry.width()),round(origin.y()*10000/geometry.height()),
+                              round((origin.x()+self.width())*10000/geometry.width()),round((origin.y()+self.height())*10000/geometry.height())]
+                    region = [max(0,min(10000,v)) for v in region]
+                    if region[0] >= region[2] or region[1] >= region[3]: region = []
         message = QDBusMessage.createMethodCall(NAME,PATH,NAME,'TouchpadRegion')
         top = next((s for s in QApplication.screens() if s.name() == DEVICE.screen_name('top',QApplication.screens())),QApplication.primaryScreen())
         rotation = top.angleBetween(Qt.ScreenOrientation.LandscapeOrientation,top.orientation()) if top else 0

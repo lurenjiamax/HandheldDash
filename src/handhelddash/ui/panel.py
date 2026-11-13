@@ -161,8 +161,12 @@ class Panel(StatusPresenterMixin, DashboardPageMixin, ScreensPageMixin, Controll
         self.desktop_visible = False
         self.install_placement()
         QTimer.singleShot(1000,self.configure_pointer)
+        self.display_timer=QTimer(self); self.display_timer.setSingleShot(True); self.display_timer.setInterval(250)
+        self.display_timer.timeout.connect(self.recover_displays)
+        QApplication.instance().screenAdded.connect(self.watch_display)
+        QApplication.instance().screenRemoved.connect(lambda _:self.display_timer.start())
         for screen in QApplication.screens():
-            screen.orientationChanged.connect(lambda orientation:self.configure_pointer())
+            self.watch_display(screen)
         self.refresh()
         QTimer.singleShot(0,lambda:self.set_cpu_affinity(self.prefs['panel_cpu_affinity'],False))
 
@@ -410,8 +414,19 @@ class Panel(StatusPresenterMixin, DashboardPageMixin, ScreensPageMixin, Controll
 
     def place(self):
         screen = next((s for s in QApplication.screens() if s.name() == DEVICE.screen_name('bottom',QApplication.screens())),QApplication.primaryScreen())
+        if screen is None or screen.geometry().isEmpty(): return
         self.winId(); self.windowHandle().setScreen(screen)
         self.setGeometry(screen.geometry())
+
+    def watch_display(self,screen):
+        screen.geometryChanged.connect(lambda _:self.display_timer.start())
+        screen.orientationChanged.connect(lambda _:self.display_timer.start())
+        self.display_timer.start()
+
+    def recover_displays(self):
+        if not any(not screen.geometry().isEmpty() for screen in QApplication.screens()): return
+        if self.isVisible(): self.place()
+        self.configure_pointer(); self.install_placement()
 
     def closeEvent(self,event):
         event.ignore(); self.hide()
