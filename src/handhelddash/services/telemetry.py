@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
+import logging
+import subprocess
 from handhelddash.services.runtime import CTL, DEVICE, GLib, NAME, Path, dbus, json, number, os, re, read, run, threading, time
 
 class TelemetryService(dbus.service.Object):
@@ -10,7 +12,15 @@ class TelemetryService(dbus.service.Object):
             stamp = config.stat().st_mtime_ns if config and config.is_file() else 0
             if self.hardware_status is None or stamp != self.hardware_config_stamp or now-self.hardware_status_time >= 15:
                 self.hardware_status = self.backend.status()
-                self.cached_fan_status = self.backend.fan_status()
+                try:
+                    self.cached_fan_status = self.backend.fan_status()
+                    self.fan_status_error = None
+                except (RuntimeError,OSError,ValueError,subprocess.TimeoutExpired) as error:
+                    message = str(error)
+                    if message != getattr(self,'fan_status_error',None):
+                        logging.warning('Fan status unavailable: %s',message)
+                    self.fan_status_error = message
+                    self.cached_fan_status = {'error':message}
                 self.hardware_status_time = now; self.hardware_config_stamp = stamp
             data = self.hardware_status.copy()
             data['device'] = DEVICE.capabilities()

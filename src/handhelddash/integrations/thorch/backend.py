@@ -8,6 +8,7 @@ from handhelddash.services.contracts import HardwareBackend
 class ThorchHardwareBackend(HardwareBackend):
     def __init__(self,device):
         self.device=device
+        self.fan_status_command = 'status-json'
 
     @property
     def available(self):
@@ -26,5 +27,20 @@ class ThorchHardwareBackend(HardwareBackend):
         self.run(self.device.hardware_control,'set',operation,*values)
 
     def fan_status(self):
-        return json.loads(self.run(self.device.fan_control,'status-json',timeout=5)) if self.device.fan_control else {}
-
+        if not self.device.fan_control: return {}
+        if self.fan_status_command == 'status-json':
+            try:
+                return json.loads(self.run(self.device.fan_control,'status-json',timeout=5))
+            except (RuntimeError,ValueError):
+                # Older BSP packages expose only the text status interface.
+                raw = self.run(self.device.fan_control,'status',timeout=5)
+                self.fan_status_command = 'status'
+        else:
+            raw = self.run(self.device.fan_control,'status',timeout=5)
+        result = {}
+        for line in raw.splitlines():
+            key, separator, value = line.partition(':')
+            if not separator or not value.strip(): continue
+            value = value.strip()
+            result[key.strip()] = int(value) if value.lstrip('-').isdigit() else value
+        return result
