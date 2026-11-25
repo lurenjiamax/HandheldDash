@@ -38,6 +38,8 @@ class StatusPresenterMixin:
     def write_revision(self): return self.client.revision
 
     def mutation_finished(self,operation,values,success,busy):
+        if success and operation in ('brightness','brightness-match') and not self.write_queue:
+            self.update_state(json.dumps(self.state))
         if success and operation=='fan-curve' and self.fan_graph.curve and values==list(map(str,self.fan_graph.curve['temperatures']+self.fan_graph.curve['pwm'])):
             self.fan_dirty=False; self.update_fan()
         if not self.write_queue and not success and not busy and self.state: self.update_state(json.dumps(self.state))
@@ -102,18 +104,22 @@ class StatusPresenterMixin:
         self.gauges['battery'][0].setToolTip(tr('Net battery power: negative means discharging; charging label describes the connected source.'))
         self.gauges['fan'][0].setToolTip(f"PWM {fmt(self.state.get('fan_percent'))}% · {self.state.get('fan_rpm_source')}")
         self.update_fan()
+        self.brightness_match.setEnabled(bool(self.state.get('brightness_match_supported')) and not self.write_queue and self.write_active is None)
+        if not self.write_queue and self.write_active is None:
+            self.brightness_match.show_value(bool(self.state.get('brightness_match_active')))
+        self.brightness_match.setToolTip(tr('Matched brightness') if self.state.get('brightness_match_supported') else tr('Requires calibrated linear backlights'))
         irqs=self.state.get('ufs_irqs',[]); self.ufs_irq.setEnabled(bool(irqs))
         self.boost.show_value(bool(self.state.get('cpu_boost_enabled')))
         for key,widget in self.setting_widgets.items():
             if not self.write_queue and not widget.hasFocus(): widget.show_value(str(self.state.get(key,'')))
         for key,slider in self.sliders.items():
-            if slider.isSliderDown() or self.write_queue: continue
+            if slider.isSliderDown() or self.write_queue or self.write_active is not None: continue
             if key == 'both':
-                value = sum(100*(v.get('value') or 0)/(v.get('max') or 1) for v in self.state.get('backlight',{}).values())/max(1,len(self.state.get('backlight',{})))
+                value = sum(v.get('percent',100*(v.get('value') or 0)/(v.get('max') or 1)) for v in self.state.get('backlight',{}).values())/max(1,len(self.state.get('backlight',{})))
             elif key == 'rgb': value = self.state.get('rgb_brightness',0)
             else:
                 item = self.state.get('backlight',{}).get(key,{})
-                value = 100 * (item.get('value') or 0) / (item.get('max') or 1)
+                value = item.get('percent',100 * (item.get('value') or 0) / (item.get('max') or 1))
             slider.setValue(round(value))
 
     def select_temperature(self,sensor):

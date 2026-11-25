@@ -4,6 +4,61 @@ from handhelddash.services.runtime import DEVICE, NAME, STATE, InputDevice, Path
 
 
 class DisplayService(dbus.service.Object):
+    def backlight_status(self):
+        with self.display_lock:
+            lights = {}
+            for role,node in DEVICE.backlights.items():
+                folder = Path('/sys/class/backlight')/node
+                try:
+                    value = int((folder/'brightness').read_text())
+                    maximum = int((folder/'max_brightness').read_text())
+                    scale = (folder/'scale').read_text().strip() if (folder/'scale').exists() else ''
+                except OSError:
+                    continue
+                lights[role] = {'value':value,'max':maximum,'scale':scale}
+            supported = bool(DEVICE.brightness_match) and all(
+                role in lights and lights[role]['scale']=='linear' and lights[role]['max']>0
+                and 0 < factor <= 1 for role,factor in DEVICE.brightness_match.items())
+            active = bool(self.prefs.get('brightness_match',False)) and supported
+            percentages = dict(self.prefs.get('brightness_percentages',{}))
+            for role,item in lights.items():
+                factor = DEVICE.brightness_match.get(role,1) if active else 1
+                previous = percentages.get(role)
+                if isinstance(previous,(int,float)) and 0 <= previous <= 100 and round(item['max']*(previous/100)*factor)==item['value']:
+                    item['percent'] = previous
+                else:
+                    item['percent'] = max(0,min(100,100*item['value']/max(1,item['max'])/factor))
+                percentages[role] = item['percent']
+            if percentages != self.prefs.get('brightness_percentages',{}):
+                self.prefs['brightness_percentages'] = percentages
+                atomic_json(STATE,self.prefs)
+            return {'backlight':lights,'brightness_percentages':percentages,
+                    'brightness_match_supported':supported,'brightness_match_active':active}
+
+    def write_brightness(self,role,percent,matched):
+        folder = Path('/sys/class/backlight')/DEVICE.backlights[role]
+        maximum = int((folder/'max_brightness').read_text())
+        factor = DEVICE.brightness_match.get(role,1) if matched else 1
+        (folder/'brightness').write_text(str(round(maximum*(percent/100)*factor))+'\n')
+
+    def match_brightness(self,enabled):
+        with self.display_lock:
+            status = self.backlight_status()
+            if enabled and not status['brightness_match_supported']:
+                raise ValueError('Matched brightness requires calibrated linear backlights')
+            if self.screen_holds: raise ValueError('Restore the screens before changing brightness')
+            if enabled == bool(self.prefs.get('brightness_match',False)): return
+            original = {role:item['value'] for role,item in status['backlight'].items()}
+            try:
+                for role,item in status['backlight'].items():
+                    self.write_brightness(role,round(item['percent']),enabled)
+            except OSError:
+                for role,value in original.items():
+                    (Path('/sys/class/backlight')/DEVICE.backlights[role]/'brightness').write_text(str(value)+'\n')
+                raise
+            self.prefs['brightness_match'] = enabled
+            self.prefs['brightness_percentages'] = {role:round(item['percent']) for role,item in status['backlight'].items()}
+
     def initialize_displays(self):
         self.display_lock = threading.RLock()
         self.screen_holds = {}

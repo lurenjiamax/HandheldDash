@@ -10,6 +10,7 @@
   "charger": "/sys/class/power_supply/qcom-battmgr-usb",
   "hardware_control": "/usr/bin/thorch-hardwarectl",
   "hardware_config": "/etc/thorch/hardware.conf",
+  "brightness_match": {"top": 0.7914893257065664, "bottom": 1.0},
   "fan_control": "/usr/bin/thorch-fancontrol",
   "fan_service": "thorch-fancontrol.service",
   "composite_match": "AYN",

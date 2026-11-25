@@ -100,7 +100,7 @@ class TelemetryService(dbus.service.Object):
                     old_total,old_idle=self.cpu_previous; data['cpu_percent']=100*(1-(idle-old_idle)/(total-old_total)) if total>old_total else 0
                 self.cpu_previous=total,idle
             else: self.cpu_previous=None
-            data['backlight'] = {name: {'value': number('/sys/class/backlight/' + node + '/brightness'), 'max': number('/sys/class/backlight/' + node + '/max_brightness')} for name, node in DEVICE.backlights.items()}
+            data.update(self.backlight_status())
             data['bypass_supported'] = False
             data['bypass_reason'] = 'No verified bypass charging backend for this device'
             data['fan_control'] = self.cached_fan_status
@@ -150,6 +150,6 @@ class TelemetryService(dbus.service.Object):
         data['vibration_gain_supported'] = self.ip_ready and self.vibration_gain_supported
         data['controller_profile_name'] = self.controller_profile_name
         data['controller_output_name'] = self.controller_output_name
-        data['backlight'] = {name: {'value': number('/sys/class/backlight/' + node + '/brightness'), 'max': number('/sys/class/backlight/' + node + '/max_brightness')} for name, node in DEVICE.backlights.items()}
+        data.update(self.backlight_status())
         self.cached_status = json.dumps(data)
         return self.cached_status

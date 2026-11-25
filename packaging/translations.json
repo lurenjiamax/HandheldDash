@@ -1,4 +1,8 @@
 {
+  "Matched brightness": {"en":"Matched brightness","zh_CN":"亮度一致","zh_TW":"亮度一致"},
+  "Matched brightness: off": {"en":"Matched brightness: off","zh_CN":"亮度一致：关闭","zh_TW":"亮度一致：關閉"},
+  "Matched brightness: on": {"en":"Matched brightness: on","zh_CN":"亮度一致：开启","zh_TW":"亮度一致：開啟"},
+  "Requires calibrated linear backlights": {"en":"Requires calibrated linear backlights","zh_CN":"需要两屏均支持已校准的线性亮度","zh_TW":"需要兩螢幕均支援已校準的線性亮度"},
   "Used": {"en":"Used","zh_CN":"已用","zh_TW":"已用"},
   "Priority": {"en":"Priority","zh_CN":"优先级","zh_TW":"優先順序"},
   "Android swap.img": {"en":"Android swap.img","zh_CN":"安卓 swap.img","zh_TW":"Android swap.img"},

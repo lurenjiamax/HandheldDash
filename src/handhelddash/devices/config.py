@@ -36,6 +36,7 @@ class Device:
     model: str = ''
     displays: dict = field(default_factory=dict)
     backlights: dict = field(default_factory=dict)
+    brightness_match: dict = field(default_factory=dict)
     gpu: str = ''
     gpu_utilization: str = ''
     battery: str = ''

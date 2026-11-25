@@ -149,20 +149,20 @@ class OperationService(dbus.service.Object):
                     obj.Rumble(dbus.Double(0.55), dbus_interface=FF)
                     time.sleep(0.16)
                     obj.Stop(dbus_interface=FF)
+            elif operation == 'brightness-match' and values in (['on'],['off']):
+                self.match_brightness(values[0]=='on')
             elif operation == 'brightness' and len(values) == 2 and values[0] in ('top', 'bottom', 'both'):
                 percent = int(values[1])
-                if not 1 <= percent <= 100:
-                    raise ValueError('Brightness must be 1..100')
+                if not 0 <= percent <= 100:
+                    raise ValueError('Brightness must be 0..100')
                 targets=['top','bottom'] if values[0]=='both' else [values[0]]
                 if any(target not in DEVICE.backlights for target in targets): raise ValueError('Requested backlight is unavailable')
                 with self.display_lock:
                     if any(target in self.screen_holds for target in targets): raise ValueError('Restore the screen before changing brightness')
+                    matched = self.backlight_status()['brightness_match_active']
                     for target in targets:
-                        node = DEVICE.backlights.get(target)
-                        if not node: raise ValueError('Backlight is unavailable for '+target)
-                        folder = Path('/sys/class/backlight')/node
-                        maximum = int(read(folder/'max_brightness'))
-                        (folder/'brightness').write_text(str(max(1,maximum*percent//100))+'\n')
+                        self.write_brightness(target,percent,matched)
+                        self.prefs.setdefault('brightness_percentages',{})[target] = percent
             elif operation == 'key' and values in (['escape'], ['reload-mangohud']):
                 keys = [ecodes.KEY_ESC] if values == ['escape'] else [ecodes.KEY_LEFTSHIFT, ecodes.KEY_F4]
                 for key in keys:
@@ -240,7 +240,7 @@ class OperationService(dbus.service.Object):
                         run('dmsetup','remove','aynthor-android-'+part['label'])
             else:
                 raise ValueError('Unknown operation or invalid arguments')
-            if operation not in ('brightness','key','clean-memory'): atomic_json(STATE, self.prefs)
+            if operation not in ('key','clean-memory'): atomic_json(STATE, self.prefs)
             return self.quick_status() if operation in ('brightness','key','clean-memory','vibration','vibration-gain','joystick','controller-plan') else self.collect_status()
         except (RuntimeError, ValueError, KeyError, OSError, subprocess.SubprocessError, dbus.DBusException) as e:
             raise dbus.exceptions.DBusException(str(e), name=NAME + '.Failed')

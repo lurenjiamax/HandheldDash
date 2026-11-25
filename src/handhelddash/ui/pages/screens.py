@@ -23,11 +23,14 @@ class ScreensPageMixin:
             button.show_value(True); self.screen_display_buttons[name]=button; row.addWidget(button,1)
         layout.addLayout(row)
         note=QLabel('Dark screen locks touch and preserves the desktop layout. Press the Dash key to restore.'); note.setWordWrap(True); layout.addWidget(note)
+        self.brightness_match=StateButton('Matched brightness',[(False,'Matched brightness: off','sun'),(True,'Matched brightness: on','sun')],
+            lambda enabled:self.set('brightness-match',['on' if enabled else 'off']))
+        self.brightness_match.setEnabled(False); layout.addWidget(self.brightness_match)
         brightness_row=QHBoxLayout()
         for key,title in [('both','Both'),('top','Top'),('bottom','Bottom')]:
             row=QHBoxLayout(); icon=QLabel(); icon.setPixmap(control_icon('sun').pixmap(ICON_SIZE,ICON_SIZE)); row.addWidget(icon)
             label=QLabel(title); label.setFixedWidth(46); row.addWidget(label)
-            slider=TouchSlider(Qt.Orientation.Horizontal); slider.setRange(1,100); row.addWidget(slider,1)
+            slider=TouchSlider(Qt.Orientation.Horizontal); slider.setRange(0,100); row.addWidget(slider,1)
             slider.setEnabled(len(DEVICE.backlights)>1 if key=='both' else key in DEVICE.backlights)
             value=QLabel('—%'); value.setFixedWidth(46); row.addWidget(value)
             button=self.button(title+' · —%',lambda checked=False:self.open_adjustment('brightness')); button.setIcon(control_icon('sun'))
