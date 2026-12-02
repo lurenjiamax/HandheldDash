@@ -55,16 +55,27 @@ class TouchService(dbus.service.Object):
         if self.touch_grabbed or self.touch_source is None or self.touch_region is None: return
         # Finish the physical touch selecting this tab before taking exclusive ownership.
         if ecodes.BTN_TOUCH not in self.touch_source.active_keys():
+            # evdev reports deltas. Reopening/regrabbing after missed frames must
+            # not resurrect contacts cached during an earlier ownership period.
+            self.resync_touchscreen(self.touch_source)
             self.touch_source.grab(); self.touch_grabbed = True
             for point in self.raw_touches.values(): point['admitted'] = None
 
     def read_touchscreen(self, device, path):
         # Hardware and D-Bus calls must not delay touch frames in the GLib main loop.
-        while self.touch_source is device:
-            ready,_,_ = select.select([device.fd],[],[],1)
-            if ready:
-                with self.touch_lock:
-                    if not self.raw_touch_event(path): return
+        try:
+            while self.touch_source is device:
+                ready,_,_ = select.select([device.fd],[],[],1)
+                if ready:
+                    with self.touch_lock:
+                        if not self.raw_touch_event(path): return
+        except (OSError,ValueError):
+            logging.exception('Touchscreen reader stopped')
+        finally:
+            with self.touch_lock:
+                if self.touch_source is device:
+                    self.stop_touchpad(); self.raw_touches.clear()
+                    self.touch_source = None; self.inputs.pop(path,None); device.close()
 
     def raw_touch_event(self, path):
         device = self.inputs[path][0]
@@ -84,6 +95,11 @@ class TouchService(dbus.service.Object):
                     elif event.code in (ecodes.ABS_MT_POSITION_X,ecodes.ABS_MT_POSITION_Y):
                         point = self.raw_touches.get(self.raw_slot)
                         if point is not None: point['x' if event.code == ecodes.ABS_MT_POSITION_X else 'y'] = event.value
+                elif event.type == ecodes.EV_KEY and event.code == ecodes.BTN_TOUCH and not event.value:
+                    # A source all-up is authoritative even when an individual
+                    # tracking-id release was lost. Emit releases at SYN_REPORT.
+                    for point in self.raw_touches.values():
+                        point['id'] = -1; point['admitted'] = False
                 elif event.type == ecodes.EV_SYN and event.code == ecodes.SYN_REPORT and self.touch_region:
                     if not self.touch_grabbed:
                         self.grab_touchscreen(); continue
@@ -200,9 +216,18 @@ class TouchService(dbus.service.Object):
         if name == self.touch_owner and not current: self.stop_touchpad()
 
     def touchpad_watchdog(self):
-        if self.touch_region:
-            try: self.authorize(self.touch_owner)
-            except dbus.DBusException: self.stop_touchpad()
+        with self.touch_lock:
+            if self.touch_region:
+                try:
+                    self.authorize(self.touch_owner)
+                    # This is the UI lease, not a finger-inactivity timeout:
+                    # stationary held contacts remain valid while UI is alive.
+                    if time.monotonic()-self.touch_last > 3:
+                        self.stop_touchpad()
+                except dbus.DBusException: self.stop_touchpad()
+                except OSError:
+                    logging.exception('Touchscreen state recovery failed')
+                    self.stop_touchpad()
         return True
 
     def request_touch_reset(self):

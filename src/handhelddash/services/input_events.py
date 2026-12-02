@@ -59,7 +59,9 @@ class InputEventsService(dbus.service.Object):
                         dev.close(); continue
                     fcntl.ioctl(dev.fd,0x400445a0,struct.pack('i',time.CLOCK_MONOTONIC))  # EVIOCSCLOCKID
                     self.touch_axes = (dev.absinfo(ecodes.ABS_MT_POSITION_X),dev.absinfo(ecodes.ABS_MT_POSITION_Y))
-                    self.touch_source = dev
+                    with self.touch_lock:
+                        self.resync_touchscreen(dev)
+                        self.touch_source = dev
                     if self.touch_relay is None:
                         self.touch_relay = UInput.from_device(dev,name='HandheldDash Touchscreen Relay',input_props=[ecodes.INPUT_PROP_DIRECT])
                     self.inputs[path] = (dev,None)
