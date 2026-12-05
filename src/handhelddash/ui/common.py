@@ -81,6 +81,7 @@ DASHBOARD_TILES = {
     'brightness': ('Brightness','sun'), 'volume': ('Volume','volume-2'),
     'move_app': ('Move current app','arrow-left-right'),
     'fps_cap': ('FPS limit','gauge'),
+    'auto_rotation': ('Auto-rotate','rotate-cw'),
 }
 
 CORE_TILES = ('performance','fan_link')
@@ -89,7 +90,7 @@ METRIC_TITLES = {'cpu':'CPU','gpu':'GPU','temperature':'Temperature','fan':'Fan'
 
 METRIC_ICONS = {'cpu':'cpu','gpu':'gpu','temperature':'thermometer','fan':'fan','memory':'memory-stick','battery':'plug-zap','load':'activity','network':'network','disk_io':'disk'}
 
-DEFAULT_TILES = ['performance','fan_link','input','focus','caffeine','vibration','lighting','screenshot','overview','hud','brightness','volume','fps_cap']
+DEFAULT_TILES = ['performance','fan_link','input','focus','caffeine','vibration','lighting','screenshot','overview','hud','brightness','volume','fps_cap','auto_rotation']
 
 TILE_MIME = 'application/x-handhelddash-tile'
 

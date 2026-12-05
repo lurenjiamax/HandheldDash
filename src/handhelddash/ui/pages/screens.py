@@ -8,6 +8,56 @@ from handhelddash.ui.widgets.icons import control_icon
 from handhelddash.ui.widgets.sliders import TouchSlider
 
 class ScreensPageMixin:
+    def refresh_auto_rotation(self):
+        self.set_auto_rotation()
+
+    def set_auto_rotation(self,policy=None):
+        if self.rotation_busy or not self.desktop.supports('autorotation'): return
+        if policy is not None and policy not in ('never','always','inTabletMode'): return
+        names={DEVICE.screen_name(role,QApplication.screens()) for role in ('top','bottom')}
+        names.discard('')
+        if not names: return
+        self.rotation_busy=True; self.auto_rotation.setEnabled(False)
+        def finish(value=None,error=''):
+            self.rotation_busy=False
+            self.auto_rotation.setEnabled(value is not None)
+            self.auto_rotation.show_value(value)
+            self.auto_rotation.set_display_state('Unavailable' if value is None else 'Different policies' if value=='mixed' else None)
+            self.auto_rotation.setToolTip(tr('Applies to both built-in screens') if not error else error)
+            if error: self.notify(error)
+        def run(args,received):
+            process=QProcess(self); self.rotation_process=process
+            timeout=QTimer(process); timeout.setSingleShot(True); timeout.timeout.connect(process.kill)
+            timeout.start(8000); completed=False
+            def done():
+                nonlocal completed
+                if completed: return
+                completed=True; timeout.stop()
+                output=bytes(process.readAllStandardOutput()).decode()
+                error=bytes(process.readAllStandardError()).decode().strip()
+                success=process.exitStatus()==QProcess.ExitStatus.NormalExit and process.exitCode()==0
+                process.deleteLater()
+                if not success: finish(error=error or tr('Could not update auto-rotation')); return
+                try: received(output)
+                except (ValueError,KeyError,TypeError): finish(error=tr('Could not read auto-rotation policy'))
+            process.finished.connect(done); process.errorOccurred.connect(lambda _:done())
+            process.start('kscreen-doctor',args)
+        def outputs(raw):
+            selected=[o for o in json.loads(raw)['outputs'] if o.get('name') in names and o.get('connected') and o.get('enabled')]
+            if {o['name'] for o in selected} != names or any(o.get('autoRotatePolicy') not in (0,1,2) for o in selected):
+                raise ValueError('Auto-rotation is unavailable')
+            return selected
+        def readback(raw):
+            policies={('never','inTabletMode','always')[o['autoRotatePolicy']] for o in outputs(raw)}
+            if policy is not None and policies!={policy}:
+                finish(error=tr('Could not update auto-rotation')); return
+            finish(next(iter(policies)) if len(policies)==1 else 'mixed')
+        def fetched(raw):
+            selected=outputs(raw)
+            if policy is None: readback(raw)
+            else: run(['output.'+o['name']+'.autoRotatePolicy.'+policy for o in selected],lambda _:run(['-j'],readback))
+        run(['-j'],fetched)
+
     def make_screen(self):
         self.screen_sliders = {}
         self.adjustment_dialogs={}; self.brightness_buttons={}

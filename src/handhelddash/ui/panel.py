@@ -371,6 +371,7 @@ class Panel(StatusPresenterMixin, DashboardPageMixin, ScreensPageMixin, Controll
         super().showEvent(event)
         if hasattr(self,'timer'):
             self.timer.start(2000); self.sync_monitoring()
+            self.refresh_auto_rotation()
             self.desktop.show_panel()
 
     def hideEvent(self,event):
