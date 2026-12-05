@@ -18,7 +18,6 @@ class KWinAdapter(DesktopAdapter):
         super().__init__(*args,**kwargs)
         capabilities=set(type(self).capabilities)
         if not shutil.which('spectacle'): capabilities.discard('screenshot')
-        if shutil.which('kscreen-doctor'): capabilities.add('autorotation')
         self.capabilities=frozenset(capabilities)
         self.scripts=KWinScripts(self.session,self.notify,self)
 

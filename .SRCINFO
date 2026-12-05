@@ -1,7 +1,7 @@
 pkgbase = handhelddash
 	pkgdesc = Touch-friendly handheld dashboard and privileged hardware daemon for AYN Thor
 	pkgver = 1.4.2
-	pkgrel = 10
+	pkgrel = 11
 	url = https://github.com/lurenjiamax/HandheldDash
 	install = handhelddash.install
 	arch = any

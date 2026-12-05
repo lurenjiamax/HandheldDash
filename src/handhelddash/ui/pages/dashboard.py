@@ -94,11 +94,9 @@ class DashboardPageMixin:
             self.dashboard_tiles[key]=QuickTile(title,[(None,'Adjust','sun' if key == 'brightness' else 'volume-2')],lambda value,k=key:self.open_adjustment(k))
         self.dashboard_tiles['move_app']=QuickTile('Move current app',[(None,'Move current app','arrow-left-right')],lambda value:self.action('swap'))
         self.dashboard_tiles['fps_cap']=self.fps_mode
-        self.auto_rotation=QuickTile('Auto-rotate',[
-            ('never','Off','rotate-cw'),('always','Always','rotate-cw'),
-            ('inTabletMode','Only in tablet mode','rotate-cw')],self.set_auto_rotation)
+        self.auto_rotation=PopupTile('Screen rotation',[(None,'Unavailable','rotate-cw')],self.open_rotation)
         self.auto_rotation.setEnabled(False); self.auto_rotation.set_display_state('Unavailable')
-        self.rotation_busy=False; self.dashboard_tiles['auto_rotation']=self.auto_rotation
+        self.dashboard_tiles['auto_rotation']=self.auto_rotation
         QTimer.singleShot(0,self.refresh_auto_rotation)
         self.apply_dashboard_layout()
 

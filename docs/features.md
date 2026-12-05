@@ -2,7 +2,8 @@
 
 - Performance presets and editable fan curves through the Thorch backend.
 - Screen brightness, audio volume, vibration and controller-plan popups.
-- Auto-rotate tile controls both built-in screens in KDE: off, always, or only in tablet mode.
+- Screen rotation tile uses the Thorch session rotation service for automatic rotation
+  and manual 0°/90°/180°/270° directions across both built-in screens.
 - Matched brightness on calibrated linear Thor displays: equal logical percentages
   target equal light output, while independent sliders retain their values.
 - Volume control offers System default / Software volume / Hardware volume per ALSA or Bluetooth device through WirePlumber 0.5+. Software mode bypasses coarse hardware volume steps. Selecting a mode briefly reconnects audio and retains the output, volume and mute setting. Hardware mode requests the hardware mixer when supported; unsupported hardware can still use software mixing. System default removes only Dash's override for that device. Other WirePlumber configuration is untouched.

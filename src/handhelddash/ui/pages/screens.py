@@ -2,6 +2,7 @@
 import json
 import sys
 from handhelddash.services import audio_mixer
+from handhelddash.desktop.rotation import RotationClient
 from handhelddash.ui.common import AdjustmentRow, DEVICE, EmbeddedPopup, ICON_SIZE, POPUP_MARGIN, POPUP_WIDTH, QApplication, QHBoxLayout, QLabel, QProcess, QTimer, QVBoxLayout, QWidget, Qt, tr
 from handhelddash.ui.widgets.buttons import StateButton
 from handhelddash.ui.widgets.icons import control_icon
@@ -9,58 +10,45 @@ from handhelddash.ui.widgets.sliders import TouchSlider
 
 class ScreensPageMixin:
     def refresh_auto_rotation(self):
-        self.set_auto_rotation()
+        self.rotation_client.refresh()
 
-    def set_auto_rotation(self,policy=None):
-        if self.rotation_busy or not self.desktop.supports('autorotation'): return
-        if policy is not None and policy not in ('never','always','inTabletMode'): return
-        names={DEVICE.screen_name(role,QApplication.screens()) for role in ('top','bottom')}
-        names.discard('')
-        if not names: return
-        self.rotation_busy=True; self.auto_rotation.setEnabled(False)
-        def finish(value=None,error=''):
-            self.rotation_busy=False
-            self.auto_rotation.setEnabled(value is not None)
-            self.auto_rotation.show_value(value)
-            self.auto_rotation.set_display_state('Unavailable' if value is None else 'Different policies' if value=='mixed' else None)
-            self.auto_rotation.setToolTip(tr('Applies to both built-in screens') if not error else error)
-            if error: self.notify(error)
-        def run(args,received):
-            process=QProcess(self); self.rotation_process=process
-            timeout=QTimer(process); timeout.setSingleShot(True); timeout.timeout.connect(process.kill)
-            timeout.start(8000); completed=False
-            def done():
-                nonlocal completed
-                if completed: return
-                completed=True; timeout.stop()
-                output=bytes(process.readAllStandardOutput()).decode()
-                error=bytes(process.readAllStandardError()).decode().strip()
-                success=process.exitStatus()==QProcess.ExitStatus.NormalExit and process.exitCode()==0
-                process.deleteLater()
-                if not success: finish(error=error or tr('Could not update auto-rotation')); return
-                try: received(output)
-                except (ValueError,KeyError,TypeError): finish(error=tr('Could not read auto-rotation policy'))
-            process.finished.connect(done); process.errorOccurred.connect(lambda _:done())
-            process.start('kscreen-doctor',args)
-        def outputs(raw):
-            selected=[o for o in json.loads(raw)['outputs'] if o.get('name') in names and o.get('connected') and o.get('enabled')]
-            if {o['name'] for o in selected} != names or any(o.get('autoRotatePolicy') not in (0,1,2) for o in selected):
-                raise ValueError('Auto-rotation is unavailable')
-            return selected
-        def readback(raw):
-            policies={('never','inTabletMode','always')[o['autoRotatePolicy']] for o in outputs(raw)}
-            if policy is not None and policies!={policy}:
-                finish(error=tr('Could not update auto-rotation')); return
-            finish(next(iter(policies)) if len(policies)==1 else 'mixed')
-        def fetched(raw):
-            selected=outputs(raw)
-            if policy is None: readback(raw)
-            else: run(['output.'+o['name']+'.autoRotatePolicy.'+policy for o in selected],lambda _:run(['-j'],readback))
-        run(['-j'],fetched)
+    def update_rotation(self,state):
+        available=bool(state.get('available'))
+        settled=not state.get('busy',False) and state.get('rotation')==state.get('requestedRotation')
+        enabled=available and not self.rotation_client.pending and (settled or bool(state.get('error')))
+        self.auto_rotation.setEnabled(available)
+        self.rotation_automatic.setEnabled(enabled)
+        self.rotation_automatic.show_value(bool(state.get('automatic')))
+        for angle,button in self.rotation_angles.items():
+            button.setEnabled(enabled); button.setChecked(available and state.get('rotation')==angle)
+        mode='Automatic' if state.get('automatic') else 'Manual'
+        text=tr('Unavailable') if not available else tr('Applying…') if not settled and not state.get('error') else tr(mode)+f" · {state.get('rotation',0)}°"
+        self.auto_rotation.set_display_state(text)
+        self.auto_rotation.setToolTip(state.get('error') or tr('Applies to both built-in screens'))
+        note=state.get('error') or (tr('Orientation sensor unavailable') if available and state.get('automatic') and not state.get('sensorAvailable') else '')
+        self.rotation_note.setText(note); self.rotation_note.setVisible(bool(note))
+        error=state.get('error','') if available else ''
+        if error and error!=getattr(self,'rotation_error',''): self.notify(error)
+        self.rotation_error=error
+
+    def open_rotation(self):
+        self.refresh_auto_rotation(); self.open_adjustment('rotation')
 
     def make_screen(self):
         self.screen_sliders = {}
         self.adjustment_dialogs={}; self.brightness_buttons={}
+        dialog,layout=self.adjustment_dialog('rotation','Screen rotation')
+        self.rotation_automatic=StateButton('Auto-rotate',[(False,'Auto-rotate: off','rotate-cw'),(True,'Auto-rotate: on','rotate-cw')],lambda enabled:self.rotation_client.set_automatic(enabled))
+        layout.addWidget(self.rotation_automatic); self.rotation_angles={}
+        row=QHBoxLayout()
+        for angle in (0,90,180,270):
+            button=self.button(f'{angle}°',lambda checked=False,a=angle:self.rotation_client.set_rotation(a),True)
+            self.rotation_angles[angle]=button; row.addWidget(button)
+        layout.addLayout(row)
+        self.rotation_note=QLabel(); self.rotation_note.setWordWrap(True); layout.addWidget(self.rotation_note)
+        self.rotation_client=RotationClient(self.session,self)
+        self.rotation_client.changed.connect(self.update_rotation); self.rotation_client.failed.connect(self.notify)
+        self.update_rotation(self.rotation_client.state)
         brightness_dialog,brightness_layout=self.adjustment_dialog('brightness','Brightness')
         volume_dialog,volume_layout=self.adjustment_dialog('volume','Volume')
         layout=brightness_layout

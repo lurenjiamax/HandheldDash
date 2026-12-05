@@ -81,7 +81,7 @@ DASHBOARD_TILES = {
     'brightness': ('Brightness','sun'), 'volume': ('Volume','volume-2'),
     'move_app': ('Move current app','arrow-left-right'),
     'fps_cap': ('FPS limit','gauge'),
-    'auto_rotation': ('Auto-rotate','rotate-cw'),
+    'auto_rotation': ('Screen rotation','rotate-cw'),
 }
 
 CORE_TILES = ('performance','fan_link')
